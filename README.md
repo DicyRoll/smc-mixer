@@ -79,6 +79,18 @@ Controls tab MIDI monitor; bind them with *Learn & add…*.
       gui.py      Qt widgets (Mixer, Apps, Controls, Device, Settings, tray)
       config.py   defaults, presets, load/save, NativMix import
 
+## Development
+
+```sh
+pip install -r requirements-dev.txt
+ruff check .
+QT_QPA_PLATFORM=offscreen pytest -q
+```
+
+The tests run headless with a fake audio backend and MIDI output, so they never touch your
+real apps or the mixer. CI runs lint and tests on every push and pull request; Dependabot
+opens weekly update PRs for GitHub Actions and Python requirements.
+
 ## Open-source attributions
 
 This project builds on the following open-source software. None of it is bundled; it is

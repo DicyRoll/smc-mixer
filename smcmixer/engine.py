@@ -157,7 +157,7 @@ class Engine(QObject):
     # ------------------------------------------------------------------ setup
 
     def _load_strip_state(self):
-        for st, s in zip(self.state, self.strips):
+        for st, s in zip(self.state, self.strips, strict=True):
             st.volume = float(s.get("volume", 1.0))
             st.muted = bool(s.get("muted", False))
             st.balance = float(s.get("balance", 0.0))
@@ -559,7 +559,8 @@ class Engine(QObject):
         self.strip_config_changed()
 
     def add_profile(self, name: str, copy_current: bool = True):
-        strips = copy.deepcopy(self.strips) if copy_current else [cfgmod.default_strip(i) for i in range(cfgmod.NUM_STRIPS)]
+        strips = (copy.deepcopy(self.strips) if copy_current
+                  else [cfgmod.default_strip(i) for i in range(cfgmod.NUM_STRIPS)])
         self.cfg["profiles"].append({"name": name, "strips": strips})
         self.schedule_save()
         self.switch_profile(len(self.cfg["profiles"]) - 1)
@@ -789,7 +790,7 @@ class Engine(QObject):
             return
         monitors = {d.index: d.monitor for d in self.snap.sinks}
         targets = []
-        for i, (s, st) in enumerate(zip(self.strips, self.state)):
+        for i, (s, st) in enumerate(zip(self.strips, self.state, strict=True)):
             if s["target"] in STREAM_TARGETS:
                 for x in st.streams:
                     if monitors.get(x.sink):

@@ -633,7 +633,8 @@ class BindingDialog(QDialog):
             self.arg.clear()
             self.arg.addItems(args[a])
             self.arg.setCurrentText(cur if cur else (args[a][0] if args[a] else ""))
-            self.arg.lineEdit().setPlaceholderText("Shell command, e.g. easyeffects -l Gaming" if a == "command" else "")
+            hint = "Shell command, e.g. easyeffects -l Gaming" if a == "command" else ""
+            self.arg.lineEdit().setPlaceholderText(hint)
         state = {"mute": "on while the strip is muted", "media": "on while media is playing",
                  "solo": "on while the strip is soloed", "none": "kept off",
                  "profile": "on while that profile is active",
@@ -1122,11 +1123,11 @@ def legacy_running() -> list[str]:
 def disable_legacy() -> list[str]:
     """Stop + disable the replaced tools; returns human-readable problems (empty = success)."""
     problems = []
-    for svc, st in legacy_status().items():
+    for svc in legacy_status():
         r = _systemctl("disable", "--now", svc)
         if r.returncode != 0:
             problems.append(f"{svc}: {r.stderr.strip() or r.stdout.strip()}")
-    for svc, st in legacy_status().items():
+    for st in legacy_status().values():
         what = " and ".join(x for x, on in (("still running", st["running"]), ("still enabled", st["enabled"])) if on)
         problems.append(f"{st['name']} is {what}" + (" (started outside systemd? close it manually)"
                                                      if st["running"] and not st["enabled"] else ""))

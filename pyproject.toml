@@ -1,0 +1,14 @@
+# Tool configuration only (the app runs from the checkout; it is not packaged).
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]
+ignore = [
+    "B008",  # function calls in defaults (Qt idioms)
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

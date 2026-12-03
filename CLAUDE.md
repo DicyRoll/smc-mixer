@@ -31,7 +31,14 @@ saves on change/exit).
 
 ## Testing
 
-There is no test suite; test headless:
+```sh
+pip install -r requirements-dev.txt
+ruff check .                              # lint (config in pyproject.toml)
+QT_QPA_PLATFORM=offscreen pytest -q       # tests/ — headless, fake audio + MIDI (fixtures in conftest.py)
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs both on Python 3.10/3.12/3.14; Dependabot
+keeps actions and pip requirements current. For ad-hoc checks, test headless:
 
 - `QT_QPA_PLATFORM=offscreen` and `XDG_CONFIG_HOME=<scratch dir>` so the real config is untouched.
 - For logic tests, replace `engine.audio` with a stub that records calls and `engine.midi.send`
