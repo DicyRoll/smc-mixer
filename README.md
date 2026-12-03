@@ -10,10 +10,15 @@ media keys, output routing and profiles, with a Qt GUI and tray icon.
     ./smc-mixer --hidden   # start in the tray
     ./smc-mixer --debug    # verbose log
 
-Requires (Arch / CachyOS package names): `python-pyqt6 python-mido python-rtmidi python-pulsectl playerctl`.
+Requires Python ≥ 3.10 with PipeWire (or PulseAudio) and, as Arch / CachyOS package names,
+`python-pyqt6 python-mido python-rtmidi python-pulsectl playerctl`. Focused-window tracking
+needs KDE Plasma 6; everything else works on any desktop. *Settings → Start automatically when
+I log in* adds an autostart entry.
 
 On first start the strips of an existing NativMix profile (labels, apps, input devices) are
-imported if one is found.
+imported if one is found. Stop and disable NativMix afterwards: it re-applies its own volumes to
+the same apps, so faders would appear to move here while the app volume snaps back. The app shows
+a warning banner while NativMix is running.
 
 ## Features
 
@@ -25,7 +30,7 @@ imported if one is found.
 | **Solo** | Mutes every other app strip; master and input strips are never affected. Apps that start during a solo are muted too; leaving solo (or quitting) restores them. |
 | **Buttons** | Mute, solo, assign newest app to strip, cycle a strip's output, media play/next/prev, next default output, profiles, run any shell command, show/hide window, or nothing. |
 | **LEDs** | Mute / solo / playing / audio-activity state mirrored on the buttons. *Device → LED finder* sweeps note numbers to find LEDs. |
-| **Level meters** | Per-strip peak meters in the GUI; audio activity lights the SELECT button LEDs (steady). The LEDs above the faders can only blink and also hold the fader, so they are not used. |
+| **Level meters** | Per-strip peak meters in the GUI for apps, outputs and inputs (mics are measured after their input volume, so 0 % reads as silence); audio activity lights the SELECT button LEDs (steady). The LEDs above the faders can only blink and also hold the fader (the mixer's soft-takeover indicator), so they are not used; a Mackie-meter mode is available but untested. |
 | **Apps tab** | Everything playing **and anything that played in the last 10 s**, so short sounds such as notifications can be caught. Bind to a strip or move to another output. |
 | **Controls tab** | Mapping table with MIDI learn, presets, and a live MIDI monitor showing what each control is mapped to. |
 | **Profiles** | Separate strip layouts, switchable from the GUI, tray, or the bank buttons. |
@@ -52,7 +57,7 @@ DAW preset actions:
 | M | mute strip | muted |
 | S | solo strip | soloed |
 | R | nothing | kept off |
-| SELECT | assign the most recently started app (even if it already stopped) | strip has audio |
+| SELECT | assign the most recently started app, even if it already stopped (app or empty strips only; never turns an output/input strip into an app strip) | strip has audio |
 | Play / Stop | play-pause | playing |
 | ⏪ / ⏩ | previous / next | playing |
 | Bank ← / → | previous / next profile | – |
@@ -86,7 +91,7 @@ used through the system's installed packages.
 | **Mido** (Ole Martin Bjørndalen and contributors) | MIDI messages and ports | MIT | https://github.com/mido/mido |
 | **python-rtmidi** (Christopher Arndt) incl. **RtMidi** (Gary P. Scavone) | ALSA MIDI backend | MIT | https://github.com/SpotlightKid/python-rtmidi |
 | **pulsectl** (Mike Kazantsev) | PulseAudio/PipeWire control and peak metering | MIT | https://github.com/mk-fg/python-pulse-control |
-| **libpulse** (PulseAudio project) | client library used by pulsectl | LGPL-2.1-or-later | https://www.freedesktop.org/wiki/Software/PulseAudio/ |
+| **libpulse** (PulseAudio project) | client library, used via pulsectl and directly via ctypes by the meter worker | LGPL-2.1-or-later | https://www.freedesktop.org/wiki/Software/PulseAudio/ |
 | **PipeWire** | audio server (via its PulseAudio compatibility) | MIT / LGPL-2.1-or-later | https://pipewire.org |
 | **playerctl** | MPRIS media control (run as a command) | LGPL-3.0 | https://github.com/altdesktop/playerctl |
 | **KDE KWin** | window-focus tracking via its scripting D-Bus API | GPL-2.0-or-later | https://invent.kde.org/plasma/kwin |
