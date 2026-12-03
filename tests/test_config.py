@@ -65,3 +65,23 @@ def test_broken_config_is_backed_up(tmp_path, monkeypatch):
     assert first_run
     assert (tmp_path / "config.broken.json").exists()
     assert len(cfg["profiles"][0]["strips"]) == cfgmod.NUM_STRIPS
+
+
+def test_dark_daw_preset_matches_daw_but_keeps_leds_off():
+    daw, dark = cfgmod.daw_bindings(), cfgmod.daw_bindings_dark()
+    strip = lambda bs: [{k: v for k, v in b.items() if k != "led"} for b in bs]  # noqa: E731
+    assert strip(daw) == strip(dark)
+    leds = [b["led"] for b in dark if b.get("led")]
+    assert leds and all(led["on"] == 0 and led["off"] == 0 for led in leds)
+
+
+def test_dark_preset_switch_turns_lit_leds_off(engine):
+    from .conftest import make_snapshot, make_stream
+
+    engine._on_snapshot(make_snapshot([make_stream(5, "Helium")]))
+    engine.toggle_mute(1)
+    engine.sent.clear()
+    engine.set_bindings(cfgmod.daw_bindings_dark())
+    engine.toggle_mute(1)
+    engine.toggle_mute(1)
+    assert engine.sent and all(m.velocity == 0 for m in engine.sent if m.type == "note_on")

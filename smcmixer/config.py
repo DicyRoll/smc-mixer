@@ -177,11 +177,22 @@ def daw_bindings() -> list[dict]:
     return b
 
 
+def daw_bindings_dark() -> list[dict]:
+    """DAW preset with every LED held off (LED messages still go out, with "on" = velocity 0)."""
+    b = daw_bindings()
+    for x in b:
+        if x.get("led"):
+            x["led"]["on"] = 0
+    return b
+
+
 # In DAW mode the mixer sends on its "Master" port and takes LED notes on "Private";
 # in CC mode everything is on "Private". Bluetooth (single port) is the fallback.
 PRESETS = {
     "daw": ("DAW mode (Mackie: pitch-bend faders, working LEDs)", daw_bindings,
             {"ports": ["SMC-Mixer-Master", "SMC-Mixer Bluetooth"], "led_port": "SMC-Mixer-Private"}),
+    "daw_dark": ("DAW mode, all LEDs off", daw_bindings_dark,
+                 {"ports": ["SMC-Mixer-Master", "SMC-Mixer Bluetooth"], "led_port": "SMC-Mixer-Private"}),
     "cc": ("Factory CC mode (faders CC 40-47, no LED control)", default_bindings,
            {"ports": ["SMC-Mixer-Private", "SMC-Mixer Bluetooth"], "led_port": ""}),
 }

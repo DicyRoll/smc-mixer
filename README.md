@@ -18,7 +18,10 @@ I log in* adds an autostart entry.
 On first start the strips of an existing NativMix profile (labels, apps, input devices) are
 imported if one is found. Stop and disable NativMix afterwards: it re-applies its own volumes to
 the same apps, so faders would appear to move here while the app volume snaps back. The app shows
-a warning banner while NativMix is running.
+a warning banner while NativMix is running. If you uninstall NativMix with `pacman -Rs`, pacman
+also removes the Python packages above (they were NativMix's dependencies too); reinstall them with
+`sudo pacman -S --needed python-pyqt6 python-mido python-rtmidi python-pulsectl`, which marks them
+as explicitly installed so later cleanups keep them.
 
 ## Features
 
@@ -62,7 +65,8 @@ DAW preset actions:
 | ⏪ / ⏩ | previous / next | playing |
 | Bank ← / → | previous / next profile | – |
 
-Switch with *Controls → Load preset*. Unmapped buttons show as `(unmapped)` in the
+The **DAW mode, all LEDs off** preset maps the same controls but keeps every button LED dark
+(the mixer's LEDs have no brightness control). Switch with *Controls → Load preset*. Unmapped buttons show as `(unmapped)` in the
 Controls tab MIDI monitor; bind them with *Learn & add…*.
 
 ## Layout

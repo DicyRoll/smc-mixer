@@ -62,7 +62,7 @@ keeps actions and pip requirements current. For ad-hoc checks, test headless:
 | `focus.py` | KWin script + D-Bus callback (`io.github.smcmixer`) for focused-window tracking |
 | `media.py` | `playerctl` actions + `playerctl --follow status` for play LEDs |
 | `gui.py` | all widgets: Mixer / Apps / Controls / Device / Settings tabs, dialogs, tray |
-| `config.py` | defaults, presets (DAW / CC), JSON load/save, first-run NativMix strip import |
+| `config.py` | defaults, presets (DAW / DAW without LEDs / CC), JSON load/save, first-run NativMix strip import |
 
 Threads never touch Qt objects: they emit private `pyqtSignal`s (`_snap_in`, `_midi_in`, …)
 that the engine handles on the main thread.
@@ -78,7 +78,7 @@ Strips are per profile (`cfg.profiles[n].strips`, always 8); bindings are global
   by notes sent to **Private**. Faders = pitch bend ch1–8; knobs = CC 16–23 relative
   (Mackie 1..63 / 65..127); buttons = notes REC 0–7, SOLO 8–15, MUTE 16–23, SELECT 24–31,
   rewind 91, forward 92, stop 93, play 94, record 95, bank ←/→ 46/47. LED on = note_on vel 127,
-  off = note_on vel 0.
+  off = note_on vel 0. Velocities 1–126 don't change brightness (user-tested): LEDs are on/off only.
 - **CC mode**: everything on Private, faders CC 40–47, mutes CC 20–27, transport CC 52–56;
   the device ignores LED messages.
 - Fader LEDs (confirmed by the user): the LED above a fader **blinks while the last pitch-bend
@@ -122,3 +122,6 @@ Strips are per profile (`cfg.profiles[n].strips`, always 8); bindings are global
   volume to Helium etc. within ~0.2 s**, so faders appear to move in the UI but the app volume snaps
   back. The app shows an orange banner when they run (`gui.legacy_status`). Stopping/disabling them
   is the user's call (their button, or `systemctl --user disable --now ...`); don't re-enable them.
+- The app runs on the system Python with pacman packages (`python-pyqt6 python-mido python-rtmidi
+  python-pulsectl`). `pacman -Rs nativmix` removed them as orphaned NativMix deps (2026-12-03);
+  they must be installed explicitly. Tests can use a venv with `pip install -r requirements-dev.txt`.
