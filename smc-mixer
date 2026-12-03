@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 SMC Mixer Control contributors
+"""Launcher: run SMC Mixer Control from this checkout."""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from smcmixer.app import main  # noqa: E402
+
+sys.exit(main())
