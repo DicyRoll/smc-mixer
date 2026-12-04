@@ -52,3 +52,18 @@ def test_main_window_builds_all_tabs(engine, qapp):
     assert mixer.strips[3].mute.text() == "Solo'd"
     win._quitting = True
     win.close()
+
+
+def test_autostart_entry_quotes_paths(monkeypatch, tmp_path):
+    from smcmixer import gui
+
+    assert gui._desktop_quote("/usr/bin/smc-mixer") == "/usr/bin/smc-mixer"
+    assert gui._desktop_quote("/home/me/My Apps/smc-mixer") == '"/home/me/My Apps/smc-mixer"'
+    monkeypatch.setattr(gui, "AUTOSTART_FILE", tmp_path / "smc-mixer.desktop")
+    monkeypatch.setattr(gui, "launch_command", lambda: ["/opt/x y/python", "/opt/x y/smc-mixer"])
+    gui.set_autostart(True)
+    text = (tmp_path / "smc-mixer.desktop").read_text()
+    assert 'Exec="/opt/x y/python" "/opt/x y/smc-mixer" --hidden' in text
+    assert gui.autostart_enabled()
+    gui.set_autostart(False)
+    assert not gui.autostart_enabled()

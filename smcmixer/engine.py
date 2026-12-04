@@ -228,7 +228,9 @@ class Engine(QObject):
         self.midi_port = text if ok else ""
         self._led_sent.clear()
         if ok:
-            QTimer.singleShot(300, lambda: (self.release_faders(), self.sync_leds(force=True)))
+            # Never send fader positions here: a freshly powered mixer's faders rarely sit exactly at
+            # the saved values, and any mismatch makes it blink that fader's LED and hold the fader.
+            QTimer.singleShot(300, lambda: self.sync_leds(force=True))
         self.midi_status.emit(text, ok)
 
     def _on_playing(self, playing: bool):
@@ -848,8 +850,8 @@ class Engine(QObject):
             self.midi.send(mido.Message("pitchwheel", channel=ch, pitch=val - 8192))
 
     def release_faders(self):
-        """Send each fader its own last known position: clears any pitch-bend LED blink and the
-        mixer's hold on that fader (left over from a test or an earlier session)."""
+        """Send each fader its own last known position: clears a pitch-bend LED blink / fader hold
+        left over from a Device-tab test. Manual only (see _on_midi_status)."""
         for ch, val in self._fader_raw.items():
             self.midi.send(mido.Message("pitchwheel", channel=ch, pitch=val - 8192))
         self._fader_led_on.clear()

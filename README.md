@@ -4,11 +4,34 @@ All-in-one Linux (PipeWire/PulseAudio) control app for the **M-Vave SMC-Mixer** 
 controller: per-application volume, mute and solo with button LEDs, knobs, level meters,
 media keys, output routing and profiles, with a Qt GUI and tray icon.
 
+## Install
+
+**Arch / CachyOS (AUR):**
+
+    paru -S smc-mixer        # or yay -S smc-mixer
+
+**Any distro (PyPI), with [pipx](https://pipx.pypa.io):**
+
+    pipx install smc-mixer
+    smc-mixer
+
+PipeWire (or PulseAudio) and `libpulse` must be installed. pipx installs only the command; to
+get a menu entry, run `install.sh` from a source checkout or use the AUR package.
+
+**Arch package from a local checkout** (no release needed; run in a terminal, it asks for sudo):
+
+    packaging/arch/build-local.sh -si
+
+**From source:**
+
+    git clone https://github.com/DicyRoll/smc-mixer && cd smc-mixer
+    ./smc-mixer            # or: ./install.sh to add it to the app menu
+
 ## Run
 
-    ./smc-mixer            # or: ./install.sh to add it to the app menu
-    ./smc-mixer --hidden   # start in the tray
-    ./smc-mixer --debug    # verbose log
+    smc-mixer              # (./smc-mixer from a checkout)
+    smc-mixer --hidden     # start in the tray
+    smc-mixer --debug      # verbose log
 
 Requires Python ≥ 3.10 with PipeWire (or PulseAudio) and, as Arch / CachyOS package names,
 `python-pyqt6 python-mido python-rtmidi python-pulsectl playerctl`. Focused-window tracking
@@ -82,6 +105,9 @@ Controls tab MIDI monitor; bind them with *Learn & add…*.
       media.py    playerctl actions and playback-state following
       gui.py      Qt widgets (Mixer, Apps, Controls, Device, Settings, tray)
       config.py   defaults, presets, load/save, NativMix import
+      data/       app icon (SVG)
+    packaging/    desktop entry, Arch PKGBUILD
+    tests/        headless pytest suite
 
 ## Development
 
@@ -94,6 +120,17 @@ QT_QPA_PLATFORM=offscreen pytest -q
 The tests run headless with a fake audio backend and MIDI output, so they never touch your
 real apps or the mixer. CI runs lint and tests on every push and pull request; Dependabot
 opens weekly update PRs for GitHub Actions and Python requirements.
+
+## Releasing
+
+1. Bump `__version__` in `smcmixer/__init__.py` and `pkgver` in `packaging/arch/PKGBUILD`.
+2. Commit, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
+3. The *Release* workflow checks the versions match, builds the sdist and wheel, and creates
+   a GitHub release with them. It also publishes to PyPI once trusted publishing is configured
+   (PyPI → *Publishing* → add GitHub publisher `DicyRoll/smc-mixer`, workflow `release.yml`,
+   environment `pypi`; then set the repository variable `PYPI_PUBLISH` to `true`).
+4. AUR: in a clone of `ssh://aur@aur.archlinux.org/smc-mixer.git`, copy `packaging/arch/PKGBUILD`,
+   run `updpkgsums && makepkg --printsrcinfo > .SRCINFO`, test with `makepkg -si`, commit and push.
 
 ## Open-source attributions
 

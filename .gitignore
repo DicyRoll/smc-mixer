@@ -1,2 +1,11 @@
 __pycache__/
 *.pyc
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+packaging/arch/src/
+packaging/arch/pkg/
+packaging/arch/*.tar.*
+packaging/arch/out/

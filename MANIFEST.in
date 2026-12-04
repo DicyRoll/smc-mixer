@@ -1,0 +1,4 @@
+include CLAUDE.md requirements*.txt install.sh smc-mixer
+graft packaging
+graft tests
+global-exclude __pycache__ *.py[co]

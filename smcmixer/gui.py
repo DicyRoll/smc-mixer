@@ -33,8 +33,13 @@ AUTOSTART_FILE = Path.home() / ".config" / "autostart" / "smc-mixer.desktop"
 LEGACY_SERVICES = ["app-nativmix.service", "midi-media.service"]
 
 
+ICON_FILE = Path(__file__).resolve().parent / "data" / "smc-mixer.svg"
+
+
 def app_icon() -> QIcon:
-    for name in ("audio-volume-high", "multimedia-volume-control", "audio-card"):
+    if ICON_FILE.exists():
+        return QIcon(str(ICON_FILE))
+    for name in ("smc-mixer", "audio-volume-high", "multimedia-volume-control", "audio-card"):
         icon = QIcon.fromTheme(name)
         if not icon.isNull():
             return icon
@@ -953,6 +958,11 @@ class DeviceTab(QWidget):
         self.fmode.activated.connect(lambda _i: engine.update_settings({"fader_led": self.fmode.currentData()}))
         fg.addWidget(QLabel("Show audio activity with"), 4, 0, 1, 2)
         fg.addWidget(self.fmode, 4, 2, 1, 4)
+        release = QPushButton("Release all faders")
+        release.setToolTip("Send every fader its last reported position, to stop blinking left over from "
+                           "these tests (a fader you moved since then keeps blinking until moved again)")
+        release.clicked.connect(self._release_faders)
+        fg.addWidget(release, 2, 4, 2, 2)
         self.fresult = small(QLabel())
         fg.addWidget(self.fresult, 5, 0, 1, 6)
         lay.addWidget(fled)
@@ -998,6 +1008,13 @@ class DeviceTab(QWidget):
         ports = [p.strip() for p in self.ports.text().split(",") if p.strip()]
         if ports:
             self.engine.set_ports(ports)
+
+    def _release_faders(self):
+        if not self.engine.midi_connected:
+            self.fresult.setText("Not sent: controller not connected")
+            return
+        self.engine.release_faders()
+        self.fresult.setText("Sent every fader its last reported position")
 
     def _fader_led_test(self, mode: str, on: bool):
         i = self.fstrip.value() - 1
@@ -1071,12 +1088,30 @@ def autostart_enabled() -> bool:
     return AUTOSTART_FILE.exists()
 
 
+def _desktop_quote(arg: str) -> str:
+    if not any(c in arg for c in ' \t\n"\'\\><~|&;$*?#()`'):
+        return arg
+    return '"' + "".join("\\" + c if c in '"`$\\' else c for c in arg) + '"'
+
+
+def launch_command() -> list[str]:
+    """How to start this copy of the app: the checkout launcher, the installed command, or -m."""
+    if LAUNCHER.exists():
+        return [sys.executable, str(LAUNCHER)]
+    beside = Path(sys.executable).parent / "smc-mixer"  # pip / pipx venv
+    installed = str(beside) if beside.exists() else shutil.which("smc-mixer")
+    if installed:
+        return [installed]
+    return [sys.executable, "-m", "smcmixer"]
+
+
 def set_autostart(on: bool):
     if on:
+        exec_line = " ".join(_desktop_quote(a) for a in [*launch_command(), "--hidden"])
         AUTOSTART_FILE.parent.mkdir(parents=True, exist_ok=True)
         AUTOSTART_FILE.write_text(
             "[Desktop Entry]\nType=Application\nName=SMC Mixer Control\n"
-            f"Exec={sys.executable} {LAUNCHER} --hidden\nIcon=audio-volume-high\n"
+            f"Exec={exec_line}\nIcon={ICON_FILE if ICON_FILE.exists() else 'smc-mixer'}\n"
             "X-GNOME-Autostart-enabled=true\n")
     elif AUTOSTART_FILE.exists():
         AUTOSTART_FILE.unlink()

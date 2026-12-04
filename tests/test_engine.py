@@ -148,3 +148,17 @@ def test_fader_positions_are_remembered(engine):
     engine.sent.clear()
     engine.release_faders()
     assert [(m.channel, m.pitch + 8192) for m in engine.sent if m.type == "pitchwheel"] == [(0, 1000)]
+
+
+def test_connecting_never_sends_fader_positions(engine, qapp):
+    """Sending saved positions on connect made the mixer blink and hold every fader at boot."""
+    from PyQt6.QtCore import QEventLoop, QTimer
+
+    engine._handle_midi(mido.Message("pitchwheel", channel=0, pitch=1000 - 8192))
+    engine.sent.clear()
+    engine._on_midi_status("SMC-Mixer-Master", True)
+    loop = QEventLoop()
+    QTimer.singleShot(400, loop.quit)
+    loop.exec()
+    assert not [m for m in engine.sent if m.type == "pitchwheel"]
+    assert [m for m in engine.sent if m.type == "note_on"]  # LEDs are still synced

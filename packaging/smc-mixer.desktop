@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=SMC Mixer Control
+GenericName=MIDI Volume Mixer
+Comment=Per-app volume control with the M-Vave SMC-Mixer
+Exec=smc-mixer
+Icon=smc-mixer
+Terminal=false
+Categories=AudioVideo;Audio;Mixer;
+Keywords=midi;volume;mixer;pipewire;pulseaudio;
+StartupWMClass=smc-mixer

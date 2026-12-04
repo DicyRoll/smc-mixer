@@ -14,7 +14,16 @@ on Linux (developed on CachyOS, KDE Plasma 6 Wayland). Single process; no build 
 ./smc-mixer [--hidden] [--debug]          # run from the checkout
 python3 -m py_compile smcmixer/*.py       # quick syntax check
 ./install.sh                              # app-menu launcher (~/.local/share/applications)
+python -m build                           # sdist + wheel (pyproject.toml, setuptools)
+packaging/arch/build-local.sh [-si]       # Arch package from the working tree → packaging/arch/out/
 ```
+
+Packaging: `pyproject.toml` (entry point `smc-mixer = smcmixer.app:main`, version from
+`smcmixer.__version__`), `packaging/smc-mixer.desktop`, icon `smcmixer/data/smc-mixer.svg`
+(package data, also used for the window/tray icon), `packaging/arch/PKGBUILD` (AUR). Tagging
+`vX.Y.Z` runs `.github/workflows/release.yml` (GitHub release; PyPI when `vars.PYPI_PUBLISH`).
+Keep `__version__` and PKGBUILD `pkgver` in step. The app must work both from the checkout
+(`./smc-mixer`) and installed: `gui.launch_command()` picks the right autostart command.
 
 The user's running instance is either the login autostart unit `app-smc\x2dmixer@autostart.service`
 (restart with `systemctl --user restart 'app-smc\x2dmixer@autostart.service'`) or a transient unit:
@@ -85,8 +94,10 @@ Strips are per profile (`cfg.profiles[n].strips`, always 8); bindings are global
   value sent to that fader's channel differs from the physical fader**, and the mixer then
   **holds that fader** (no more messages) until it reaches the sent value: it is the mixer's
   soft-takeover indicator, so it can't be used as an activity light (removed after it froze
-  fader 2). `Engine.release_faders()` sends every fader its saved position
-  (`cfg.device.fader_positions`) on connect to clear any hold. Steady activity is shown on the
+  fader 2). **Never send pitch bend to the mixer automatically**: sending the saved positions
+  (`cfg.device.fader_positions`) on connect made every fader blink and hold at boot, because a
+  powered-up mixer's faders rarely match them exactly. `Engine.release_faders()` is only behind
+  Device → "Release all faders" (for after LED tests). Steady activity is shown on the
   SELECT button LEDs instead. Mackie channel-pressure meters: untested.
 
 ## Pitfalls already hit
@@ -122,6 +133,6 @@ Strips are per profile (`cfg.profiles[n].strips`, always 8); bindings are global
   volume to Helium etc. within ~0.2 s**, so faders appear to move in the UI but the app volume snaps
   back. The app shows an orange banner when they run (`gui.legacy_status`). Stopping/disabling them
   is the user's call (their button, or `systemctl --user disable --now ...`); don't re-enable them.
-- The app runs on the system Python with pacman packages (`python-pyqt6 python-mido python-rtmidi
+- From the checkout the app runs on the system Python with pacman packages (`python-pyqt6 python-mido python-rtmidi
   python-pulsectl`). `pacman -Rs nativmix` removed them as orphaned NativMix deps (2026-12-03);
   they must be installed explicitly. Tests can use a venv with `pip install -r requirements-dev.txt`.
