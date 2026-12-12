@@ -2,7 +2,9 @@ name: Release
 
 # Push a tag vX.Y.Z (matching smcmixer.__version__ and the PKGBUILD's pkgver) to:
 #   1. build and test the Arch package from GitHub's archive of that tag, like an AUR user would,
-#   2. create the GitHub release with the ready-to-publish PKGBUILD/.SRCINFO and the package,
+#      and, in parallel, the Windows installer and zip (packaging/windows/build.ps1),
+#   2. create the GitHub release with the ready-to-publish PKGBUILD/.SRCINFO, the package and
+#      the Windows downloads,
 #   3. push PKGBUILD/.SRCINFO to the AUR, if enabled (see the aur job).
 # The repository must be public: the PKGBUILD downloads the tag archive without credentials.
 
@@ -47,8 +49,33 @@ jobs:
           path: dist/
           include-hidden-files: true
 
+  windows:
+    # Python 3.12: python-rtmidi has no Windows wheels for newer versions.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag and app versions match
+        shell: bash
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' smcmixer/__init__.py)
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "::error::tag $GITHUB_REF_NAME != version $version"; exit 1; }
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Inno Setup 6
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+      - name: Build the app, check it starts, build the installer
+        run: packaging/windows/build.ps1 -Python python
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: packaging/windows/out/
+
   github-release:
-    needs: build
+    needs: [build, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -57,13 +84,18 @@ jobs:
         with:
           name: aur
           path: dist/
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: win/
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tar -C dist -czf "smc-mixer-aur-$GITHUB_REF_NAME.tar.gz" PKGBUILD .SRCINFO
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" \
-            --generate-notes dist/PKGBUILD dist/*.pkg.tar.zst "smc-mixer-aur-$GITHUB_REF_NAME.tar.gz"
+            --generate-notes dist/PKGBUILD dist/*.pkg.tar.zst "smc-mixer-aur-$GITHUB_REF_NAME.tar.gz" \
+            win/SMC-Mixer-Setup-*.exe win/SMC-Mixer-*-win64.zip
 
   aur:
     # Off until set up: add the AUR account's private SSH key as secret AUR_SSH_PRIVATE_KEY,

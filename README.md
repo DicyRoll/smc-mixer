@@ -7,7 +7,8 @@
 
 All-in-one Linux (PipeWire/PulseAudio) control app for the **M-Vave SMC-Mixer** MIDI
 controller: per-application volume, mute and solo with button LEDs, knobs, level meters,
-media keys, output routing and profiles, with a Qt GUI and tray icon.
+media keys, output routing and profiles, with a Qt GUI and tray icon. A
+[Windows version](#windows-preview) is in preview.
 
 ## Install
 
@@ -23,6 +24,10 @@ media keys, output routing and profiles, with a Qt GUI and tray icon.
 
     git clone https://github.com/DicyRoll/smc-mixer && cd smc-mixer
     ./smc-mixer            # or: ./install.sh to add it to the app menu
+
+**Windows 10 / 11 (preview):** download `SMC-Mixer-Setup-X.Y.Z.exe` from the
+[releases](https://github.com/DicyRoll/smc-mixer/releases) and run it (no administrator rights
+needed; see [Windows](#windows-preview)).
 
 ## Run
 
@@ -45,6 +50,36 @@ dependencies too); reinstall them explicitly, e.g. on CachyOS
 `sudo pacman -S --needed python-pyqt6 python-mido python-rtmidi python-pulsectl`. The `smc-mixer`
 package declares them as dependencies, so this can't happen to it.
 
+## Windows (preview)
+
+The Windows build has the same features, on top of Windows' own audio APIs. It has not been
+tested with the hardware yet: please report what works and what doesn't.
+
+- **Install:** `SMC-Mixer-Setup-X.Y.Z.exe` installs for the current user into
+  `%LOCALAPPDATA%\Programs\SMC Mixer Control`, with a Start-menu entry and an optional
+  "Start at login" (the same setting as *Settings → Start automatically when I log in*).
+  Upgrading closes the running app first. The installer isn't code-signed, so SmartScreen may
+  warn: *More info → Run anyway*. `SMC-Mixer-X.Y.Z-win64.zip` is the same app without installer.
+- **Config:** `%APPDATA%\smc-mixer\config.json`; log: `%LOCALAPPDATA%\smc-mixer\smc-mixer.log`
+  (shown in the Settings tab). Uninstalling keeps both.
+- **MIDI:** USB only (Windows doesn't expose Bluetooth MIDI to this kind of app), and only one
+  program can open the mixer's ports at a time, so close DAWs or other MIDI tools first. The
+  port names in the presets are a guess until confirmed: if the mixer isn't found, copy a name
+  from *Device → Connection → Available inputs* into *Port name match* (and pick the
+  *LED output port*).
+- **Per-app output** (Apps tab, knob/button output switching) uses the same undocumented
+  Windows interface as Windows' own volume mixer and EarTrumpet; it applies to every stream of
+  that app and Windows remembers it. Choosing the default output gives the choice back to Windows.
+- **Microphone meters** keep the microphone open while a strip shows its level, so Windows 11
+  shows its microphone-in-use indicator for this app; turn off *Measure audio levels* to avoid it.
+- **Media buttons and the play LED** use Windows' media sessions (the media overlay's players);
+  without a session the buttons send media keys.
+- **Focused window** strips follow the foreground window's app (no KDE needed).
+
+Build it yourself on Windows (Python 3.12 and [Inno Setup 6](https://jrsoftware.org/isinfo.php)):
+`powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1` → `packaging\windows\out\`.
+From a checkout, `pip install -r requirements.txt` then `python smc-mixer` also works.
+
 ## Features
 
 | | |
@@ -60,7 +95,7 @@ package declares them as dependencies, so this can't happen to it.
 | **Controls tab** | Mapping table with MIDI learn, presets, and a live MIDI monitor showing what each control is mapped to. |
 | **Profiles** | Separate strip layouts, switchable from the GUI, tray, or the bank buttons. |
 
-Config: `~/.config/smc-mixer/config.json` (saved automatically).
+Config: `~/.config/smc-mixer/config.json` (saved automatically; Windows: `%APPDATA%\smc-mixer\config.json`).
 
 ## Mixer modes
 
@@ -96,16 +131,27 @@ Controls tab MIDI monitor; bind them with *Learn & add…*.
     smcmixer/
       app.py      entry point, single instance, signals
       engine.py   MIDI → actions → audio, strip state, solo, LEDs, profiles, meters
-      audio.py    pulsectl worker thread, coalesced commands, snapshots
-      meter.py    supervises the meter worker process
-      meter_worker.py  persistent peak-detect streams (separate process)
+      audio.py    audio model + the platform's backend:
+        audio_pulse.py   Linux: pulsectl worker thread, coalesced commands, snapshots
+        audio_win.py     Windows: Core Audio (pycaw/comtypes) worker thread
+        win_policy.py    Windows: default device and per-app output (undocumented interfaces)
+      meter.py    level meter of the platform:
+        meter_pulse.py   Linux: supervises the meter worker process
+        meter_worker.py  Linux: persistent peak-detect streams (separate process)
+        meter_win.py     Windows: Core Audio peak meters
       midi.py     port discovery / auto-reconnect / LED output port
-      focus.py    KWin script + D-Bus for focused-window tracking
-      media.py    playerctl actions and playback-state following
+      focus.py    focused-window matching + the platform's tracker:
+        focus_kwin.py    Linux: KWin script + D-Bus
+        focus_win.py     Windows: foreground-window hook
+      media.py    media actions and playback-state following:
+        media_playerctl.py  Linux: playerctl (MPRIS)
+        media_win.py     Windows: media sessions (winrt)
+      osplatform.py  config dir, autostart, OSD, single instance, logging per OS
+      win32util.py   Windows process helpers (ctypes)
       gui.py      Qt widgets (Mixer, Apps, Controls, Device, Settings, tray)
       config.py   defaults, presets, load/save, NativMix import
       data/       app icon (SVG)
-    packaging/    desktop entry, Arch PKGBUILD
+    packaging/    desktop entry, Arch PKGBUILD, Windows installer (packaging/windows)
     tests/        headless pytest suite
 
 ## Development
@@ -117,8 +163,10 @@ QT_QPA_PLATFORM=offscreen pytest -q
 ```
 
 The tests run headless with a fake audio backend and MIDI output, so they never touch your
-real apps or the mixer. CI runs lint and tests on every push and pull request; Dependabot
-opens weekly update PRs for GitHub Actions and Python requirements.
+real apps or the mixer. The Windows backends' logic is tested with fake COM objects, so it runs
+on Linux too. CI runs lint and tests on every push to `main` and pull request (Linux, and
+Windows with a test build of the installer); Dependabot opens weekly update PRs for GitHub
+Actions and Python requirements.
 
 ## Releasing
 
@@ -128,8 +176,9 @@ Each release is a git tag `vX.Y.Z`; the AUR package is always built from that ta
    (reset `pkgrel=1`); test with `packaging/arch/build-local.sh -si`.
 2. Commit, then tag and push: `git tag v0.2.0 && git push origin main v0.2.0`.
 3. The *Release* workflow checks that the versions match, builds and tests the package in an
-   Arch container from GitHub's archive of the tag (the repository must be public), and creates
-   the GitHub release with the built package and the ready-to-publish `PKGBUILD` / `.SRCINFO`.
+   Arch container from GitHub's archive of the tag (the repository must be public), builds the
+   Windows installer and zip, and creates the GitHub release with the built package, the
+   ready-to-publish `PKGBUILD` / `.SRCINFO` and the Windows downloads.
 4. AUR: either let the workflow push them (add the AUR account's SSH key as secret
    `AUR_SSH_PRIVATE_KEY` and repository variables `AUR_PUBLISH=true`, `AUR_USERNAME`,
    `AUR_EMAIL`), or copy the two files from the release into a clone of
@@ -139,8 +188,10 @@ Each release is a git tag `vX.Y.Z`; the AUR package is always built from that ta
 
 ## Open-source attributions
 
-This project builds on the following open-source software. None of it is bundled; it is
-used through the system's installed packages.
+This project builds on the following open-source software. On Linux none of it is bundled;
+it is used through the system's installed packages. The Windows installer and zip bundle
+Python, PyQt6/Qt, Mido, python-rtmidi, pycaw, comtypes and PyWinRT, each under its own
+license (Qt as replaceable DLLs).
 
 | Component | Used for | License | Project |
 |---|---|---|---|
@@ -153,6 +204,12 @@ used through the system's installed packages.
 | **PipeWire** | audio server (via its PulseAudio compatibility) | MIT / LGPL-2.1-or-later | https://pipewire.org |
 | **playerctl** | MPRIS media control (run as a command) | LGPL-3.0 | https://github.com/altdesktop/playerctl |
 | **KDE KWin** | window-focus tracking via its scripting D-Bus API | GPL-2.0-or-later | https://invent.kde.org/plasma/kwin |
+| **pycaw** (Andre Miras and contributors) | Windows Core Audio interfaces | MIT | https://github.com/AndreMiras/pycaw |
+| **comtypes** | COM for Python (Windows) | MIT | https://github.com/enthought/comtypes |
+| **PyWinRT** | Windows media sessions | MIT | https://github.com/pywinrt/pywinrt |
+| **Python** (Python Software Foundation) | runtime bundled in the Windows build | PSF-2.0 | https://www.python.org |
+| **PyInstaller** | freezes the Windows build (bootloader under its GPL exception) | GPL-2.0-or-later with exception | https://pyinstaller.org |
+| **Inno Setup** (Jordan Russell, Martijn Laan) | Windows installer | Inno Setup License | https://jrsoftware.org/isinfo.php |
 
 Hardware knowledge and interoperability:
 
@@ -164,6 +221,9 @@ Hardware knowledge and interoperability:
   Loopy Pro wiki (https://wiki.loopypro.com/SMC-Mixer).
 - The first-run import reads the configuration format of **NativMix** by knoelliX
   (https://github.com/knoelliX/NativMix). No NativMix code is included.
+- The per-app output interface on Windows (`IAudioPolicyConfigFactory`) is used as documented
+  by **EarTrumpet** (File-New-Project, MIT, https://github.com/File-New-Project/EarTrumpet).
+  No EarTrumpet code is included.
 
 "M-Vave", "SINCO" and "SMC-Mixer" are names of their respective owners; this project is not
 affiliated with or endorsed by them.

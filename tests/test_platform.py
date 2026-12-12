@@ -4,6 +4,7 @@
 import importlib
 import sys
 import types
+from pathlib import Path
 
 import pytest
 
@@ -87,11 +88,11 @@ def test_launch_command_frozen(monkeypatch):
 
 def test_config_dir_and_instance_name(monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", "/tmp/xdg")
-    assert str(osplatform.config_dir()) == "/tmp/xdg/smc-mixer"
+    assert osplatform.config_dir() == Path("/tmp/xdg") / "smc-mixer"
     monkeypatch.delenv("XDG_CONFIG_HOME")
     monkeypatch.setattr(osplatform, "IS_WINDOWS", True)
     monkeypatch.setenv("APPDATA", "/appdata")
-    assert str(osplatform.config_dir()) == "/appdata/smc-mixer"
+    assert osplatform.config_dir() == Path("/appdata") / "smc-mixer"
     monkeypatch.setattr(osplatform.getpass, "getuser", lambda: "me")
     assert osplatform.instance_name() == "smc-mixer-control-me"
     assert not osplatform.legacy_supported()
