@@ -1,0 +1,4 @@
+# Build-time only (Windows installer): freeze the app and render its icon.
+-r ../../requirements.txt
+pyinstaller>=6.22.3
+pillow>=13.0.0
