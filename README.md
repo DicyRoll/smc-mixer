@@ -1,5 +1,11 @@
 # SMC Mixer Control
 
+> [!WARNING]
+> **This program was entirely vibe coded** (written with an AI assistant, not by hand), and
+> may contain bugs or break in unexpected ways. It changes your system's audio volumes,
+> mutes and devices. Use it at your own discretion and risk: it comes with no warranty
+> (see [License](#license)).
+
 All-in-one Linux (PipeWire/PulseAudio) control app for the **M-Vave SMC-Mixer** MIDI
 controller: per-application volume, mute and solo with button LEDs, knobs, level meters,
 media keys, output routing and profiles, with a Qt GUI and tray icon.
