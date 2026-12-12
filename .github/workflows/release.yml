@@ -1,7 +1,10 @@
 name: Release
 
-# Push a tag like v0.2.0 (matching smcmixer.__version__) to build the sdist and wheel,
-# attach them to a GitHub release, and (optionally) publish to PyPI.
+# Push a tag vX.Y.Z (matching smcmixer.__version__ and the PKGBUILD's pkgver) to:
+#   1. build and test the Arch package from GitHub's archive of that tag, like an AUR user would,
+#   2. create the GitHub release with the ready-to-publish PKGBUILD/.SRCINFO and the package,
+#   3. push PKGBUILD/.SRCINFO to the AUR, if enabled (see the aur job).
+# The repository must be public: the PKGBUILD downloads the tag archive without credentials.
 
 on:
   push:
@@ -13,23 +16,31 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    container: archlinux:base-devel
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.14"
-      - name: Check the tag matches the package version
+      - name: Tag, app and PKGBUILD versions match
         run: |
-          version=$(python -c "import ast, pathlib; t = pathlib.Path('smcmixer/__init__.py').read_text(); print(next(n.value.value for n in ast.parse(t).body if isinstance(n, ast.Assign) and n.targets[0].id == '__version__'))")
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' smcmixer/__init__.py)
           test "v$version" = "$GITHUB_REF_NAME" || { echo "::error::tag $GITHUB_REF_NAME != version $version"; exit 1; }
-          grep -q "^pkgver=$version$" packaging/arch/PKGBUILD || { echo "::error::PKGBUILD pkgver is not $version"; exit 1; }
-      - run: pip install build twine
-      - run: python -m build
-      - run: twine check --strict dist/*
+          grep -qx "pkgver=$version" packaging/arch/PKGBUILD || { echo "::error::PKGBUILD pkgver is not $version"; exit 1; }
+      - name: Install dependencies
+        run: |
+          pacman -Syu --noconfirm --needed pacman-contrib \
+            python python-pyqt6 python-mido python-rtmidi python-pulsectl libpulse hicolor-icon-theme \
+            python-build python-installer python-setuptools python-wheel python-pytest
+      - name: Build the package from the tag archive
+        run: |
+          useradd -m builder
+          cp -r packaging/arch /home/builder/arch
+          chown -R builder: /home/builder/arch
+          su builder -c "/home/builder/arch/aur-release.sh /home/builder/out"
+          mkdir -p dist && cp -a /home/builder/out/. dist/
       - uses: actions/upload-artifact@v7
         with:
-          name: dist
+          name: aur
           path: dist/
+          include-hidden-files: true
 
   github-release:
     needs: build
@@ -39,26 +50,43 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: dist
+          name: aur
           path: dist/
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          tar -C dist -czf "smc-mixer-aur-$GITHUB_REF_NAME.tar.gz" PKGBUILD .SRCINFO
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" \
+            --generate-notes dist/PKGBUILD dist/*.pkg.tar.zst "smc-mixer-aur-$GITHUB_REF_NAME.tar.gz"
 
-  pypi:
-    # Enable once PyPI trusted publishing is set up: repository variable PYPI_PUBLISH = true.
-    if: vars.PYPI_PUBLISH == 'true'
-    needs: build
+  aur:
+    # Off until set up: add the AUR account's private SSH key as secret AUR_SSH_PRIVATE_KEY,
+    # then set repository variables AUR_PUBLISH=true, AUR_USERNAME and AUR_EMAIL (commit author).
+    if: vars.AUR_PUBLISH == 'true'
+    needs: github-release
     runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/p/smc-mixer
-    permissions:
-      id-token: write
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: dist
+          name: aur
           path: dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - name: Push PKGBUILD and .SRCINFO to the AUR
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          AUR_USERNAME: ${{ vars.AUR_USERNAME }}
+          AUR_EMAIL: ${{ vars.AUR_EMAIL }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" > ~/.ssh/aur && chmod 600 ~/.ssh/aur
+          ssh-keyscan -t ed25519 aur.archlinux.org >> ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/aur -o IdentitiesOnly=yes"
+          git clone ssh://aur@aur.archlinux.org/smc-mixer.git aur
+          cp dist/PKGBUILD dist/.SRCINFO aur/
+          cd aur
+          git config user.name "$AUR_USERNAME"
+          git config user.email "$AUR_EMAIL"
+          git add PKGBUILD .SRCINFO
+          git diff --cached --quiet && { echo "AUR already up to date"; exit 0; }
+          git commit -m "Update to $GITHUB_REF_NAME"
+          git push origin HEAD:master

@@ -14,15 +14,18 @@ on Linux (developed on CachyOS, KDE Plasma 6 Wayland). Single process; no build 
 ./smc-mixer [--hidden] [--debug]          # run from the checkout
 python3 -m py_compile smcmixer/*.py       # quick syntax check
 ./install.sh                              # app-menu launcher (~/.local/share/applications)
-python -m build                           # sdist + wheel (pyproject.toml, setuptools)
 packaging/arch/build-local.sh [-si]       # Arch package from the working tree → packaging/arch/out/
 ```
 
 Packaging: `pyproject.toml` (entry point `smc-mixer = smcmixer.app:main`, version from
 `smcmixer.__version__`), `packaging/smc-mixer.desktop`, icon `smcmixer/data/smc-mixer.svg`
-(package data, also used for the window/tray icon), `packaging/arch/PKGBUILD` (AUR). Tagging
-`vX.Y.Z` runs `.github/workflows/release.yml` (GitHub release; PyPI when `vars.PYPI_PUBLISH`).
-Keep `__version__` and PKGBUILD `pkgver` in step. The app must work both from the checkout
+(package data, also used for the window/tray icon), `packaging/arch/PKGBUILD`. The project is
+distributed **only via the AUR** (no PyPI): the PKGBUILD builds a wheel from GitHub's tag archive
+`vX.Y.Z`. Pushing that tag runs `.github/workflows/release.yml`: `packaging/arch/aur-release.sh`
+(checksum, `.SRCINFO`, makepkg + tests) in an Arch container → GitHub release with the PKGBUILD,
+`.SRCINFO` and package → AUR push when `vars.AUR_PUBLISH`. Keep `__version__` and PKGBUILD
+`pkgver` in step (CI and the release workflow check). Don't push tags or create releases unless
+the user asks. The app must work both from the checkout
 (`./smc-mixer`) and installed: `gui.launch_command()` picks the right autostart command.
 
 The user's running instance is either the login autostart unit `app-smc\x2dmixer@autostart.service`

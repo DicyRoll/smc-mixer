@@ -10,14 +10,6 @@ media keys, output routing and profiles, with a Qt GUI and tray icon.
 
     paru -S smc-mixer        # or yay -S smc-mixer
 
-**Any distro (PyPI), with [pipx](https://pipx.pypa.io):**
-
-    pipx install smc-mixer
-    smc-mixer
-
-PipeWire (or PulseAudio) and `libpulse` must be installed. pipx installs only the command; to
-get a menu entry, run `install.sh` from a source checkout or use the AUR package.
-
 **Arch package from a local checkout** (no release needed; run in a terminal, it asks for sudo):
 
     packaging/arch/build-local.sh -si
@@ -123,14 +115,20 @@ opens weekly update PRs for GitHub Actions and Python requirements.
 
 ## Releasing
 
-1. Bump `__version__` in `smcmixer/__init__.py` and `pkgver` in `packaging/arch/PKGBUILD`.
-2. Commit, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
-3. The *Release* workflow checks the versions match, builds the sdist and wheel, and creates
-   a GitHub release with them. It also publishes to PyPI once trusted publishing is configured
-   (PyPI → *Publishing* → add GitHub publisher `DicyRoll/smc-mixer`, workflow `release.yml`,
-   environment `pypi`; then set the repository variable `PYPI_PUBLISH` to `true`).
-4. AUR: in a clone of `ssh://aur@aur.archlinux.org/smc-mixer.git`, copy `packaging/arch/PKGBUILD`,
-   run `updpkgsums && makepkg --printsrcinfo > .SRCINFO`, test with `makepkg -si`, commit and push.
+Each release is a git tag `vX.Y.Z`; the AUR package is always built from that tag's code.
+
+1. Bump `__version__` in `smcmixer/__init__.py` and `pkgver` in `packaging/arch/PKGBUILD`
+   (reset `pkgrel=1`); test with `packaging/arch/build-local.sh -si`.
+2. Commit, then tag and push: `git tag v0.2.0 && git push origin main v0.2.0`.
+3. The *Release* workflow checks that the versions match, builds and tests the package in an
+   Arch container from GitHub's archive of the tag (the repository must be public), and creates
+   the GitHub release with the built package and the ready-to-publish `PKGBUILD` / `.SRCINFO`.
+4. AUR: either let the workflow push them (add the AUR account's SSH key as secret
+   `AUR_SSH_PRIVATE_KEY` and repository variables `AUR_PUBLISH=true`, `AUR_USERNAME`,
+   `AUR_EMAIL`), or copy the two files from the release into a clone of
+   `ssh://aur@aur.archlinux.org/smc-mixer.git`, commit and push.
+
+`packaging/arch/aur-release.sh` does step 3's build locally as well.
 
 ## Open-source attributions
 

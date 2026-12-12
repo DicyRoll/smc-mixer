@@ -13,7 +13,7 @@ checkdepends=('python-pytest')
 optdepends=('playerctl: media buttons and play-state LEDs'
             'kwin: focused-window strip target (KDE Plasma 6)')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')  # replace with the real checksum (updpkgsums) before publishing to the AUR
+sha256sums=('SKIP')  # filled in for the AUR by aur-release.sh (release workflow)
 
 build() {
   cd "$pkgname-$pkgver"

@@ -67,3 +67,16 @@ def test_autostart_entry_quotes_paths(monkeypatch, tmp_path):
     assert gui.autostart_enabled()
     gui.set_autostart(False)
     assert not gui.autostart_enabled()
+
+
+def test_strip_controls_editable_without_audio(engine, qapp):
+    from smcmixer.gui import StripWidget
+
+    engine._on_snapshot(make_snapshot([]))           # Spotify (strip 4) not playing
+    w = StripWidget(engine, 3)
+    assert w.slider.isEnabled() and w.dial.isEnabled() and w.mute.isEnabled()
+    assert not w.out_combo.isEnabled()
+    w.slider.setValue(250)
+    engine.audio.calls.clear()
+    engine._on_snapshot(make_snapshot([make_stream(9, "Spotify")]))
+    assert any(c[0] == "set_stream_volume" and c[1] == 9 for c in engine.audio.calls)

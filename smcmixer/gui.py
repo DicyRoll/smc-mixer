@@ -241,8 +241,11 @@ class StripWidget(QFrame):
         self.desc.setText(fm.elidedText(st.desc, Qt.TextElideMode.ElideRight, max(60, self.desc.width() - 8) * 2 - 20))
         self.desc.setToolTip(st.desc + (f"\nOutput: {st.output}" if st.output else ""))
         enabled = s["target"] != "none"
-        for w in (self.slider, self.mute, self.dial, self.out_combo):
-            w.setEnabled(enabled and st.available)
+        # Volume, balance and mute are kept per strip and applied when audio appears, so they stay
+        # editable while nothing plays; the output picker needs something to move.
+        for w in (self.slider, self.mute, self.dial):
+            w.setEnabled(enabled)
+        self.out_combo.setEnabled(enabled and st.available)
 
         self.slider.blockSignals(True)
         self.slider.setValue(round(e.volume_to_pos(st.volume) * 1000))
@@ -1098,7 +1101,7 @@ def launch_command() -> list[str]:
     """How to start this copy of the app: the checkout launcher, the installed command, or -m."""
     if LAUNCHER.exists():
         return [sys.executable, str(LAUNCHER)]
-    beside = Path(sys.executable).parent / "smc-mixer"  # pip / pipx venv
+    beside = Path(sys.executable).parent / "smc-mixer"  # installed into a venv
     installed = str(beside) if beside.exists() else shutil.which("smc-mixer")
     if installed:
         return [installed]

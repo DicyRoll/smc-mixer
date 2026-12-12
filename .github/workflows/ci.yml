@@ -64,9 +64,12 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 \
             libasound2-dev libjack-jackd2-dev libpulse0 desktop-file-utils
-      - run: pip install build twine
-      - run: python -m build
-      - run: twine check --strict dist/*
+      - name: PKGBUILD version matches the app
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' smcmixer/__init__.py)
+          grep -qx "pkgver=$version" packaging/arch/PKGBUILD || { echo "::error::PKGBUILD pkgver is not $version"; exit 1; }
+      - run: pip install build
+      - run: python -m build --wheel
       - name: Install the wheel and run it
         run: |
           python -m venv /tmp/venv
