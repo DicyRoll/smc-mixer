@@ -26,12 +26,17 @@ jobs:
           grep -qx "pkgver=$version" packaging/arch/PKGBUILD || { echo "::error::PKGBUILD pkgver is not $version"; exit 1; }
       - name: Install dependencies
         run: |
-          pacman -Syu --noconfirm --needed pacman-contrib \
-            python python-pyqt6 python-mido python-rtmidi python-pulsectl libpulse hicolor-icon-theme \
+          pacman -Syu --noconfirm --needed pacman-contrib git \
+            python python-pyqt6 python-mido python-rtmidi libpulse hicolor-icon-theme \
             python-build python-installer python-setuptools python-wheel python-pytest
+          useradd -m builder
+      - name: Install python-pulsectl from the AUR (not in the official repositories)
+        run: |
+          su builder -c "git clone --depth 1 https://aur.archlinux.org/python-pulsectl.git /home/builder/pulsectl \
+            && cd /home/builder/pulsectl && makepkg --noconfirm"
+          pacman -U --noconfirm /home/builder/pulsectl/*.pkg.tar.zst
       - name: Build the package from the tag archive
         run: |
-          useradd -m builder
           cp -r packaging/arch /home/builder/arch
           chown -R builder: /home/builder/arch
           su builder -c "/home/builder/arch/aur-release.sh /home/builder/out"

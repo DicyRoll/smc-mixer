@@ -139,3 +139,5 @@ Strips are per profile (`cfg.profiles[n].strips`, always 8); bindings are global
 - From the checkout the app runs on the system Python with pacman packages (`python-pyqt6 python-mido python-rtmidi
   python-pulsectl`). `pacman -Rs nativmix` removed them as orphaned NativMix deps (2026-12-03);
   they must be installed explicitly. Tests can use a venv with `pip install -r requirements-dev.txt`.
+- `python-pulsectl` is **not in the official Arch repos** (CachyOS has it; plain Arch: AUR). The
+  release workflow's Arch container builds it from the AUR before building this package.

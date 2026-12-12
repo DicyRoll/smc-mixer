@@ -31,17 +31,19 @@ media keys, output routing and profiles, with a Qt GUI and tray icon.
     smc-mixer --debug      # verbose log
 
 Requires Python ≥ 3.10 with PipeWire (or PulseAudio) and, as Arch / CachyOS package names,
-`python-pyqt6 python-mido python-rtmidi python-pulsectl playerctl`. Focused-window tracking
+`python-pyqt6 python-mido python-rtmidi python-pulsectl playerctl` (`python-pulsectl` is in the
+CachyOS repositories; on plain Arch it comes from the AUR). Focused-window tracking
 needs KDE Plasma 6; everything else works on any desktop. *Settings → Start automatically when
 I log in* adds an autostart entry.
 
 On first start the strips of an existing NativMix profile (labels, apps, input devices) are
 imported if one is found. Stop and disable NativMix afterwards: it re-applies its own volumes to
 the same apps, so faders would appear to move here while the app volume snaps back. The app shows
-a warning banner while NativMix is running. If you uninstall NativMix with `pacman -Rs`, pacman
-also removes the Python packages above (they were NativMix's dependencies too); reinstall them with
-`sudo pacman -S --needed python-pyqt6 python-mido python-rtmidi python-pulsectl`, which marks them
-as explicitly installed so later cleanups keep them.
+a warning banner while NativMix is running. When running from a checkout (not the package), note
+that uninstalling NativMix with `pacman -Rs` also removes the Python packages above (they were its
+dependencies too); reinstall them explicitly, e.g. on CachyOS
+`sudo pacman -S --needed python-pyqt6 python-mido python-rtmidi python-pulsectl`. The `smc-mixer`
+package declares them as dependencies, so this can't happen to it.
 
 ## Features
 
