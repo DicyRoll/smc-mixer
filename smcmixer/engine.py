@@ -12,7 +12,6 @@ import copy
 import logging
 import math
 import os
-import subprocess
 import time
 from dataclasses import dataclass, field
 
@@ -20,6 +19,7 @@ import mido
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
 from . import config as cfgmod
+from . import osplatform
 from .audio import AudioBackend, Device, Snapshot, Stream
 from .focus import FocusedWindow, FocusTracker, stream_belongs_to_window
 from .media import PlaybackFollower, media_action
@@ -693,8 +693,7 @@ class Engine(QObject):
             except ValueError:
                 pass
         elif action == "command" and arg:
-            subprocess.Popen(arg, shell=True, start_new_session=True,
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            osplatform.run_command(arg)
         elif action == "show_window":
             self.toggle_window_requested.emit()
         # The SMC-Mixer may toggle its own LED on press; re-assert ours shortly after.

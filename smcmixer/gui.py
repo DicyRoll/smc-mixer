@@ -8,28 +8,27 @@ import copy
 import os
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 import mido
-from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtDBus import QDBusConnection, QDBusInterface
+from PyQt6.QtCore import QFileInfo, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QCloseEvent, QCursor, QFont, QIcon
 from PyQt6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QDial, QDialog, QDialogButtonBox,
-    QDoubleSpinBox, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView,
+    QDoubleSpinBox, QFileIconProvider, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView,
     QInputDialog, QLabel, QLineEdit, QListWidget, QMainWindow, QMenu, QMessageBox,
     QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSlider, QSpinBox, QSystemTrayIcon, QTableWidget,
     QTableWidgetItem, QTabWidget, QToolButton, QToolTip, QVBoxLayout, QWidget,
 )
 
 from . import config as cfgmod
+from . import osplatform
 from .engine import STREAM_TARGETS, Engine, level_to_mcu
-from .midi import CLIENT_NAME, control_label, describe
+from .midi import CLIENT_NAME, control_label, describe, port_base
+from .osplatform import IS_WINDOWS, autostart_enabled
 
-APP_NAME = "SMC Mixer Control"
-LAUNCHER = Path(__file__).resolve().parent.parent / "smc-mixer"
-AUTOSTART_FILE = Path.home() / ".config" / "autostart" / "smc-mixer.desktop"
+APP_NAME = osplatform.APP_NAME
+DESKTOP = "Windows" if IS_WINDOWS else "KDE"
 LEGACY_SERVICES = ["app-nativmix.service", "midi-media.service"]
 
 
@@ -70,15 +69,15 @@ def sink_items(engine: Engine) -> list[tuple[str, str]]:
 
 
 def hardware_ports(names: list[str]) -> list[str]:
-    """Drop our own rtmidi clients and the ALSA loopback from a port list."""
-    return [n for n in names if not n.startswith(("RtMidi", "Midi Through", CLIENT_NAME))]
+    """Drop our own rtmidi clients, the ALSA loopback and Windows' software synth from a port list."""
+    return [n for n in names
+            if not n.startswith(("RtMidi", "Midi Through", CLIENT_NAME, "Microsoft GS Wavetable Synth"))]
 
 
-def osd(text: str, icon: str = "audio-volume-high"):
-    iface = QDBusInterface("org.kde.plasmashell", "/org/kde/osdService", "org.kde.osdService",
-                           QDBusConnection.sessionBus())
-    if iface.isValid():
-        iface.call("showText", icon, text)
+def stream_icon(x) -> QIcon:
+    if IS_WINDOWS and x.icon and os.path.isabs(x.icon):  # Windows: the app's exe
+        return QFileIconProvider().icon(QFileInfo(x.icon))
+    return QIcon.fromTheme(x.icon or x.binary or x.name.lower())
 
 
 # ============================================================== Mixer tab
@@ -502,8 +501,7 @@ class AppsTab(QWidget):
         e = self.engine
         self.table.setRowCount(len(streams))
         for r, x in enumerate(streams):
-            icon = QIcon.fromTheme(x.icon or x.binary or x.name.lower())
-            name = QTableWidgetItem(icon, x.name)
+            name = QTableWidgetItem(stream_icon(x), x.name)
             name.setToolTip(x.media + (f"\nrole: {x.role}" if x.role else ""))
             self.table.setItem(r, 0, name)
             self.table.setItem(r, 1, QTableWidgetItem(f"{x.binary} ({x.pid})" if x.pid else x.binary))
@@ -994,7 +992,7 @@ class DeviceTab(QWidget):
         cur = self.engine.cfg["device"].get("led_port", "")
         items = [("Same port as input", "")]
         for n in outs:
-            pattern = n.rsplit(" ", 1)[0].split(":", 1)[-1]  # drop client prefix and "28:1" suffix
+            pattern = port_base(n)  # drop client prefix and "28:1" suffix
             if all(pattern != d for _, d in items):
                 items.append((pattern, pattern))
         if cur and all(cur != d for _, d in items):
@@ -1087,37 +1085,8 @@ class DeviceTab(QWidget):
 
 # =========================================================== Settings tab
 
-def autostart_enabled() -> bool:
-    return AUTOSTART_FILE.exists()
-
-
-def _desktop_quote(arg: str) -> str:
-    if not any(c in arg for c in ' \t\n"\'\\><~|&;$*?#()`'):
-        return arg
-    return '"' + "".join("\\" + c if c in '"`$\\' else c for c in arg) + '"'
-
-
-def launch_command() -> list[str]:
-    """How to start this copy of the app: the checkout launcher, the installed command, or -m."""
-    if LAUNCHER.exists():
-        return [sys.executable, str(LAUNCHER)]
-    beside = Path(sys.executable).parent / "smc-mixer"  # installed into a venv
-    installed = str(beside) if beside.exists() else shutil.which("smc-mixer")
-    if installed:
-        return [installed]
-    return [sys.executable, "-m", "smcmixer"]
-
-
 def set_autostart(on: bool):
-    if on:
-        exec_line = " ".join(_desktop_quote(a) for a in [*launch_command(), "--hidden"])
-        AUTOSTART_FILE.parent.mkdir(parents=True, exist_ok=True)
-        AUTOSTART_FILE.write_text(
-            "[Desktop Entry]\nType=Application\nName=SMC Mixer Control\n"
-            f"Exec={exec_line}\nIcon={ICON_FILE if ICON_FILE.exists() else 'smc-mixer'}\n"
-            "X-GNOME-Autostart-enabled=true\n")
-    elif AUTOSTART_FILE.exists():
-        AUTOSTART_FILE.unlink()
+    osplatform.set_autostart(on, str(ICON_FILE) if ICON_FILE.exists() else "smc-mixer")
 
 
 # Tools this app replaced. While they run they fight over the same app volumes
@@ -1145,6 +1114,8 @@ def _systemctl(*args: str) -> subprocess.CompletedProcess:
 def legacy_status() -> dict[str, dict]:
     """{service: {"name", "running", "enabled"}} for replaced tools that are running or enabled."""
     out = {}
+    if not osplatform.legacy_supported():
+        return out
     have_systemctl = bool(shutil.which("systemctl"))
     for svc, (name, needle) in LEGACY_TOOLS.items():
         running = _process_running(needle)
@@ -1205,13 +1176,14 @@ class SettingsTab(QWidget):
         self.curve.setSingleStep(0.1)
         self.curve.setValue(float(s.get("curve", 1.0)))
         self.curve.valueChanged.connect(lambda v: self._set("curve", round(v, 2)))
-        form.addRow("Fader curve (1.0 = same as KDE volume slider, >1 = finer at low volume)", self.curve)
+        form.addRow(f"Fader curve (1.0 = same as {DESKTOP} volume slider, >1 = finer at low volume)", self.curve)
         self.soft = self._check(form, "soft_takeover",
                                 "Soft takeover: ignore a fader until it reaches the current volume "
                                 "(prevents jumps after volume changed elsewhere)")
         self.enforce = self._check(form, "enforce_volume",
                                    "Apply the strip's volume/mute to apps when they start playing")
-        self.focus = self._check(form, "focus_tracking", "Track focused window (for 'Focused window' strips, KDE)")
+        self.focus = self._check(form, "focus_tracking",
+                                 f"Track focused window (for 'Focused window' strips, {DESKTOP})")
         self.osd = self._check(form, "osd", "Show on-screen messages (profile / output changes)", default=True)
         self._check(form, "level_meters", "Measure audio levels (strip meters, activity LEDs)", default=True)
         self.ignored = QLineEdit(", ".join(s.get("ignored_apps", [])))
@@ -1230,7 +1202,8 @@ class SettingsTab(QWidget):
         wf.addRow(self.autostart)
         lay.addWidget(win)
 
-        path = small(QLabel(f"Config file: {cfgmod.CONFIG_FILE}"))
+        log = osplatform.log_file()
+        path = small(QLabel(f"Config file: {cfgmod.CONFIG_FILE}" + (f"\nLog file: {log}" if log else "")))
         path.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         lay.addWidget(path)
         lay.addStretch()
@@ -1310,10 +1283,11 @@ class MainWindow(QMainWindow):
         bl.addWidget(fix)
         self.legacy_banner.hide()
         v.addWidget(self.legacy_banner)
-        self._legacy_timer = QTimer(self, interval=30000)
-        self._legacy_timer.timeout.connect(self._check_legacy)
-        self._legacy_timer.start()
-        QTimer.singleShot(1500, self._check_legacy)
+        if osplatform.legacy_supported():
+            self._legacy_timer = QTimer(self, interval=30000)
+            self._legacy_timer.timeout.connect(self._check_legacy)
+            self._legacy_timer.start()
+            QTimer.singleShot(1500, self._check_legacy)
 
         self.tabs = QTabWidget()
         self.tabs.addTab(MixerTab(engine), "Mixer")
@@ -1385,7 +1359,7 @@ class MainWindow(QMainWindow):
 
     # -- status
     def _midi_status(self, text, ok):
-        short = text.rsplit(" ", 1)[0].split(":", 1)[-1] if ok else text
+        short = port_base(text) if ok else text
         self.midi_label.setText(("🟢 Mixer: " if ok else "🔴 ") + short)
         self.midi_label.setToolTip(text)
 
@@ -1410,7 +1384,7 @@ class MainWindow(QMainWindow):
     def _message(self, text):
         self.statusBar().showMessage(text, 4000)
         if self.engine.settings.get("osd", True) and not self.isActiveWindow():
-            osd(text)
+            osplatform.osd(text, self.tray)
 
     # -- tray / window
     def _build_tray_menu(self):

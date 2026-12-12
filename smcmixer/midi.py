@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from typing import Callable
 
@@ -14,6 +15,25 @@ log = logging.getLogger(__name__)
 
 CLIENT_NAME = "SMC Mixer Control"
 POLL_SECONDS = 2.0
+_PORT_NUMBER = re.compile(r"\s+\d+(:\d+)?$")
+
+
+def port_base(name: str) -> str:
+    """Port name without its number and ALSA client prefix.
+
+    ALSA "SMC-Mixer:SMC-Mixer-Private 28:0" -> "SMC-Mixer-Private";
+    Windows "MIDIIN2 (SMC-Mixer) 1" -> "MIDIIN2 (SMC-Mixer)".
+    """
+    return _PORT_NUMBER.sub("", name).split(":", 1)[-1]
+
+
+def match_port(names: list[str], pattern: str) -> str | None:
+    """First port whose base name equals `pattern`, else the first containing it (case-insensitive)."""
+    pat = pattern.strip().lower()
+    if not pat:
+        return None
+    exact = next((n for n in names if port_base(n).lower() == pat), None)
+    return exact or next((n for n in names if pat in n.lower()), None)
 
 
 def normalize(msg: mido.Message):
@@ -108,14 +128,11 @@ class MidiIO:
     # -- internals ---------------------------------------------------------
 
     def _find(self) -> str | None:
-        names = mido.get_input_names()
+        names = [n for n in mido.get_input_names() if CLIENT_NAME.lower() not in n.lower()]
         for pat in self._patterns:
-            pat = pat.strip().lower()
-            if not pat:
-                continue
-            for n in names:
-                if pat in n.lower() and CLIENT_NAME.lower() not in n.lower():
-                    return n
+            match = match_port(names, pat)
+            if match:
+                return match
         return None
 
     def set_led_pattern(self, pattern: str):
@@ -124,9 +141,8 @@ class MidiIO:
 
     def _find_output(self, input_name: str) -> str | None:
         outs = mido.get_output_names()
-        pat = self._led_pattern.lower()
-        if pat:
-            match = next((n for n in outs if pat in n.lower()), None)
+        if self._led_pattern:
+            match = match_port(outs, self._led_pattern)
             if match:
                 return match
             # e.g. on Bluetooth there is only one port: fall back to it

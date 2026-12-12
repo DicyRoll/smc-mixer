@@ -7,12 +7,14 @@ from __future__ import annotations
 import copy
 import json
 import logging
-import os
+import sys
 from pathlib import Path
+
+from . import osplatform
 
 log = logging.getLogger(__name__)
 
-CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "smc-mixer"
+CONFIG_DIR = osplatform.config_dir()
 CONFIG_FILE = CONFIG_DIR / "config.json"
 NATIVMIX_DIR = Path.home() / ".config" / "nativmix"
 
@@ -188,13 +190,21 @@ def daw_bindings_dark() -> list[dict]:
 
 # In DAW mode the mixer sends on its "Master" port and takes LED notes on "Private";
 # in CC mode everything is on "Private". Bluetooth (single port) is the fallback.
+# Patterns match port names case-insensitively, an exact name (midi.port_base) before a substring.
+if sys.platform == "win32":
+    # Unconfirmed guesses (no Windows hardware test yet). Legacy WinMM names the two USB ports
+    # "SMC-Mixer" (Private) and "MIDIIN2 (SMC-Mixer)" / "MIDIOUT2 (SMC-Mixer)" (Master); the newer
+    # Windows MIDI Services may use the USB port names, as ALSA does. Bluetooth MIDI isn't in WinMM.
+    DAW_PORTS = {"ports": ["SMC-Mixer-Master", "MIDIIN2 (SMC-Mixer)"], "led_port": "SMC-Mixer"}
+    CC_PORTS = {"ports": ["SMC-Mixer-Private", "SMC-Mixer"], "led_port": ""}
+else:
+    DAW_PORTS = {"ports": ["SMC-Mixer-Master", "SMC-Mixer Bluetooth"], "led_port": "SMC-Mixer-Private"}
+    CC_PORTS = {"ports": ["SMC-Mixer-Private", "SMC-Mixer Bluetooth"], "led_port": ""}
+
 PRESETS = {
-    "daw": ("DAW mode (Mackie: pitch-bend faders, working LEDs)", daw_bindings,
-            {"ports": ["SMC-Mixer-Master", "SMC-Mixer Bluetooth"], "led_port": "SMC-Mixer-Private"}),
-    "daw_dark": ("DAW mode, all LEDs off", daw_bindings_dark,
-                 {"ports": ["SMC-Mixer-Master", "SMC-Mixer Bluetooth"], "led_port": "SMC-Mixer-Private"}),
-    "cc": ("Factory CC mode (faders CC 40-47, no LED control)", default_bindings,
-           {"ports": ["SMC-Mixer-Private", "SMC-Mixer Bluetooth"], "led_port": ""}),
+    "daw": ("DAW mode (Mackie: pitch-bend faders, working LEDs)", daw_bindings, DAW_PORTS),
+    "daw_dark": ("DAW mode, all LEDs off", daw_bindings_dark, DAW_PORTS),
+    "cc": ("Factory CC mode (faders CC 40-47, no LED control)", default_bindings, CC_PORTS),
 }
 
 
@@ -202,7 +212,7 @@ def default_config() -> dict:
     strips = [default_strip(i) for i in range(NUM_STRIPS)]
     return {
         "version": 1,
-        "device": dict(PRESETS["daw"][2]),
+        "device": copy.deepcopy(PRESETS["daw"][2]),
         "settings": default_settings(),
         "bindings": daw_bindings(),
         "profiles": [{"name": "Default", "strips": strips}],

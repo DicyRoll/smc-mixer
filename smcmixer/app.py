@@ -5,8 +5,8 @@
 from __future__ import annotations
 
 import argparse
+import importlib
 import logging
-import os
 import signal
 import sys
 
@@ -14,10 +14,14 @@ from PyQt6.QtCore import QTimer
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import QApplication
 
-from . import __version__
+from . import __version__, osplatform
 from . import config as cfgmod
 
-SOCKET_NAME = f"smc-mixer-control-{os.getuid()}"
+SOCKET_NAME = osplatform.instance_name()
+
+# Everything --check imports: the platform backends and the GUI (catches files missing from a frozen build).
+CHECK_MODULES = ["smcmixer.audio", "smcmixer.meter", "smcmixer.focus", "smcmixer.media", "smcmixer.midi",
+                 "smcmixer.engine", "smcmixer.gui"]
 
 
 def _already_running() -> bool:
@@ -31,15 +35,38 @@ def _already_running() -> bool:
     return False
 
 
+def check() -> int:
+    """Import every backend and exit 0 (smoke test for the frozen Windows exe, which has no stdout)."""
+    failed = []
+    for name in CHECK_MODULES:
+        try:
+            importlib.import_module(name)
+        except Exception:
+            logging.exception("--check: cannot import %s", name)
+            failed.append(name)
+    if sys.platform == "win32":  # optional parts, loaded lazily at run time
+        for name in ("smcmixer.win_policy", "winrt.windows.media.control", "rtmidi"):
+            try:
+                importlib.import_module(name)
+            except Exception:
+                logging.exception("--check: cannot import %s", name)
+                failed.append(name)
+    logging.info("--check: %s", f"FAILED: {', '.join(failed)}" if failed else "all modules import")
+    return 1 if failed else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(prog="smc-mixer", description="M-Vave SMC-Mixer control for PipeWire")
     ap.add_argument("--hidden", action="store_true", help="start minimised to the tray")
     ap.add_argument("--debug", action="store_true", help="verbose logging")
     ap.add_argument("--version", action="version", version=__version__)
+    ap.add_argument("--check", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
 
-    logging.basicConfig(level=logging.DEBUG if args.debug else logging.INFO,
-                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    osplatform.setup_logging(args.debug)
+    if args.check:
+        return check()
+    osplatform.init_process()
 
     app = QApplication(sys.argv)
     app.setApplicationName("SMC Mixer Control")
