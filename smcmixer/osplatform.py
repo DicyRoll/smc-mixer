@@ -49,9 +49,10 @@ def log_file() -> Path | None:
     return Path(base) / "smc-mixer" / "smc-mixer.log"
 
 
-def setup_logging(debug: bool = False):
+def setup_logging(debug: bool = False, console: bool = True):
+    """console: False for pythonw.exe / the windowed exe, which have no stderr."""
     handlers: list[logging.Handler] = []
-    if sys.stderr is not None:  # pythonw.exe / windowed exe: no stderr
+    if console:
         handlers.append(logging.StreamHandler())
     path = log_file()
     if path is not None:

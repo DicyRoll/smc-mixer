@@ -9,3 +9,4 @@ packaging/arch/src/
 packaging/arch/pkg/
 packaging/arch/*.tar.*
 packaging/arch/out/
+packaging/windows/out/
